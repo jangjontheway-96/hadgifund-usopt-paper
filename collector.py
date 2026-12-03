@@ -142,12 +142,14 @@ def main():
         et = datetime.now(timezone.utc).astimezone(ET)
         target = et.replace(hour=h, minute=m, second=0, microsecond=0)
         day = et.strftime("%Y-%m-%d")
-        have = con.execute("SELECT COUNT(*) FROM snapshots WHERE und='SPX' AND ts_et >= ?", (f"{day} 15:45",)).fetchone()[0]
+        lo, hi = target - timedelta(minutes=5), min(target + timedelta(minutes=30), et.replace(hour=16, minute=0))
+        have = con.execute("SELECT COUNT(*) FROM snapshots WHERE und='SPX' AND ts_et >= ? AND ts_et < ?",
+                           (lo.strftime("%Y-%m-%d %H:%M"), hi.strftime("%Y-%m-%d %H:%M"))).fetchone()[0]
         if have:
-            print(f"[{day}] 오늘 마감 전 수집은 이미 했습니다")
+            print(f"[{day}] {a.at} ET 수집은 이미 했습니다")
             return
-        if et.weekday() >= 5 or (et.hour, et.minute) >= CLOSE:
-            print(f"[{et:%Y-%m-%d %H:%M} ET] 장 마감 뒤라 오늘은 수집하지 않습니다")
+        if et.weekday() >= 5 or et >= hi:
+            print(f"[{et:%Y-%m-%d %H:%M} ET] {a.at} ET 수집 시간이 지나서 건너뜁니다")
             return
         wait = (target - et).total_seconds()
         if wait > 0:

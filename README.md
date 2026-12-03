@@ -6,7 +6,9 @@
 ## 파일
 - `collector.py`: 미국 장중 30분마다 + 15:50 ET에 XSP·SPY 옵션 호가를 `data/quotes.db`에 저장
 - `report.py`: 실제/모델 보험료 비율과 만기 손익 요약 (`.venv/bin/python usopt/report.py`)
-- `paper_spx.py`: SPX 1일물 아이언 플라이 **1.1억 가상투자 장부** (2026-12-03 시작, 1달). 수집이 끝날 때마다 자동 갱신, 결과는 `data/paper_spx_ledger.csv`
+- `paper_spx.py`: SPX 아이언 플라이 **1.1억 가상투자 장부**, 방식 A~E 동시 비교 (2026-12-03 시작, 1달). 결과는 `data/paper_spx_ledger.csv`
+  - A 마감·대칭2배·호가 / B 같은 행사가 중간가 체결 / C 풋 날개 3배 / D 10시 당일만기 / E 13시 당일만기
+- `.github/workflows/paper.yml`: GitHub Actions 가 평일 10:00·13:00·15:50 ET 에 수집하고 16:15 ET 에 정산 (맥 꺼져 있어도 됨)
 - `launchd/com.hadgifund.usopt.plist`: 한국 시간 월~금 22:20에 자동 시작, 미국 장이 끝나면 스스로 종료
 
 ## 등록 (본인이 터미널에서 한 번만)

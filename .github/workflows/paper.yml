@@ -1,12 +1,19 @@
-# SPX 1일물 아이언 플라이 1.1억 가상투자 (실제 주문 없음, 계좌·키 없음)
-# 평일 15:25 ET(겨울 기준 20:25 UTC)에 시작 → 15:50 ET 에 호가 1번 저장 → 16:15 ET 정산 → 결과를 저장소에 커밋.
-# 깃허브 예약 실행은 늦게 시작될 때가 있어 20:40 UTC 에 한 번 더 예약(이미 했으면 바로 끝남).
+# SPX 아이언 플라이 1.1억 가상투자, 여러 방식 동시 비교 (실제 주문 없음, 계좌·키 없음)
+# 평일 하루 3번 호가 저장 (겨울 기준 UTC, ET = UTC-5):
+#   10:00 ET (14:52 UTC 시작, 15:08 예비)  → 방식 D(당일만기)
+#   13:00 ET (17:52 UTC 시작, 18:08 예비)  → 방식 E(당일만기)
+#   15:50 ET (20:35 UTC 시작, 20:48 예비)  → 방식 A·B·C(다음날 만기), 그리고 16:15 ET 에 전부 정산
+# 깃허브 예약 실행은 늦게 시작될 때가 있어 예비 시각을 둠(이미 했으면 바로 끝남). 결과는 저장소에 커밋.
 # 미국 서머타임(2027-03-14~)이 되면 cron 을 1시간 당겨야 함.
 name: paper-spx
 on:
   schedule:
-    - cron: "25 20 * * 1-5"
-    - cron: "40 20 * * 1-5"
+    - cron: "52 14 * * 1-5"
+    - cron: "8 15 * * 1-5"
+    - cron: "52 17 * * 1-5"
+    - cron: "8 18 * * 1-5"
+    - cron: "35 20 * * 1-5"
+    - cron: "48 20 * * 1-5"
   workflow_dispatch:
     inputs:
       test:
@@ -38,8 +45,13 @@ jobs:
         if: github.event_name == 'schedule' || !inputs.test
         run: |
           git pull --rebase --quiet
-          python collector.py --at 15:50
-          python paper_spx.py --wait-close
+          case "${{ github.event.schedule }}" in
+            "52 14 * * 1-5"|"8 15 * * 1-5") AT=10:00 ;;
+            "52 17 * * 1-5"|"8 18 * * 1-5") AT=13:00 ;;
+            *) AT=15:50 ;;
+          esac
+          python collector.py --at "$AT"
+          if [ "$AT" = "15:50" ]; then python paper_spx.py --wait-close; fi
       - name: 결과 저장
         if: github.event_name == 'schedule' || !inputs.test
         run: |
