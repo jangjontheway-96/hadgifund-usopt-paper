@@ -1,19 +1,16 @@
 # SPX 아이언 플라이 1.1억 가상투자, 여러 방식 동시 비교 (실제 주문 없음, 계좌·키 없음)
-# 평일 하루 3번 호가 저장 (겨울 기준 UTC, ET = UTC-5):
-#   10:00 ET (14:52 UTC 시작, 15:08 예비)  → 방식 D(당일만기)
-#   13:00 ET (17:52 UTC 시작, 18:08 예비)  → 방식 E(당일만기)
-#   15:50 ET (20:35 UTC 시작, 20:48 예비)  → 방식 A·B·C(다음날 만기), 그리고 16:15 ET 에 전부 정산
-# 깃허브 예약 실행은 늦게 시작될 때가 있어 예비 시각을 둠(이미 했으면 바로 끝남). 결과는 저장소에 커밋.
-# 미국 서머타임(2027-03-14~)이 되면 cron 을 1시간 당겨야 함.
+# 하루 목표 (ET): 10:00(D)·13:00(E)·15:50(A·B·C) 호가 수집, 16:15 정산. 실제 일은 cloud_day.py 가 함.
+# 깃허브 예약 실행은 1~2시간씩 늦게 시작될 때가 있어서, 하루 여러 번 예약해 두고
+# 켜진 작업이 목표 시각까지 안에서 기다림(최대 5시간 40분). 한 번에 하나만 돌고, 다음 작업이 이어받음.
+# 예약 시각(UTC, 겨울 ET=UTC-5): 12:00, 13:30, 15:30, 17:30, 19:30. 서머타임(2027-03-14~)에는 1시간 당길 것.
 name: paper-spx
 on:
   schedule:
-    - cron: "52 14 * * 1-5"
-    - cron: "8 15 * * 1-5"
-    - cron: "52 17 * * 1-5"
-    - cron: "8 18 * * 1-5"
-    - cron: "35 20 * * 1-5"
-    - cron: "48 20 * * 1-5"
+    - cron: "0 12 * * 1-5"
+    - cron: "30 13 * * 1-5"
+    - cron: "30 15 * * 1-5"
+    - cron: "30 17 * * 1-5"
+    - cron: "30 19 * * 1-5"
   workflow_dispatch:
     inputs:
       test:
@@ -28,7 +25,7 @@ concurrency:
 jobs:
   run:
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 355
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -41,21 +38,10 @@ jobs:
         run: |
           python collector.py --force --db data/test.db
           sqlite3 data/test.db "select und, expiry, round(spot,1), atm, k_put, k_call, round(real_credit,2), round(model_credit,2) from flies; select count(*) as errors from errors;"
-      - name: 마감 전 수집 + 정산
-        if: github.event_name == 'schedule' || !inputs.test
-        run: |
-          git pull --rebase --quiet
-          case "${{ github.event.schedule }}" in
-            "52 14 * * 1-5"|"8 15 * * 1-5") AT=10:00 ;;
-            "52 17 * * 1-5"|"8 18 * * 1-5") AT=13:00 ;;
-            *) AT=15:50 ;;
-          esac
-          python collector.py --at "$AT"
-          if [ "$AT" = "15:50" ]; then python paper_spx.py --wait-close; fi
-      - name: 결과 저장
+      - name: 하루 실행 (기다렸다가 수집·정산, 할 때마다 저장소에 기록)
         if: github.event_name == 'schedule' || !inputs.test
         run: |
           git config user.name "paper-bot"
           git config user.email "paper-bot@users.noreply.github.com"
-          git add data/quotes.db data/paper_spx_ledger.csv 2>/dev/null || true
-          git diff --cached --quiet || (git commit -m "가상투자 $(date -u +%F)" && git pull --rebase --quiet && git push)
+          git pull --rebase --quiet
+          python -u cloud_day.py

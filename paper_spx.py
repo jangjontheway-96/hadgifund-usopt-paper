@@ -41,7 +41,11 @@ WINDOWS = {"close": (1545, 1600), "10:00": (955, 1030), "13:00": (1255, 1330)}  
 
 
 def load():
+    if not DB.exists():
+        return pd.DataFrame(), pd.DataFrame()
     con = sqlite3.connect(DB)
+    if not con.execute("SELECT name FROM sqlite_master WHERE name='snapshots'").fetchone():
+        return pd.DataFrame(), pd.DataFrame()
     snap = pd.read_sql("SELECT * FROM snapshots WHERE und='SPX'", con)
     quotes = pd.read_sql("SELECT ts_utc, expiry, cp, strike, bid, ask FROM quotes WHERE und='SPX'", con)
     if snap.empty:
