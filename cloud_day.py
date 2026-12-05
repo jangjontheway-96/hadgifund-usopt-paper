@@ -44,14 +44,25 @@ def push(msg):
     if not PUSH:
         return
     git = lambda *a: subprocess.run(["git", *a], cwd=HERE, check=False, capture_output=True, text=True)  # noqa: E731
-    git("add", "data/quotes.db", "data/paper_spx_ledger.csv")
+    files = [f for f in ("data/quotes.db", "data/paper_spx_ledger.csv") if (HERE / f).exists()]   # 없는 파일이 섞이면 git add 전체가 실패함
+    r = git("add", *files)
+    if r.returncode != 0:
+        print("  git add 실패:", r.stderr.strip()[:300])
     if git("diff", "--cached", "--quiet").returncode == 0:
+        print("  저장할 변경 없음")
         return
-    git("commit", "-m", msg)
+    r = git("commit", "-m", msg)
+    if r.returncode != 0:
+        print("  git commit 실패:", (r.stderr or r.stdout).strip()[:300])
+        return
     for _ in range(3):
-        if git("pull", "--rebase", "--quiet").returncode == 0 and git("push", "--quiet").returncode == 0:
-            print(f"  저장소에 기록: {msg}")
-            return
+        p, q = git("pull", "--rebase", "--quiet"), None
+        if p.returncode == 0:
+            q = git("push", "--quiet")
+            if q.returncode == 0:
+                print(f"  저장소에 기록: {msg}")
+                return
+        print("  저장 재시도:", ((q or p).stderr or "").strip()[:300])
         time.sleep(10)
     print("  저장소 기록 실패 (다음 작업에서 다시 시도)")
 
